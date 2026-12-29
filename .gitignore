@@ -1,0 +1,6 @@
+node_modules/
+tests/screenshots/
+*.log
+.DS_Store
+# PNG 圖示由 CI 從 icon.svg 重新生成（快照推送唔支援二進位）；本地保留
+icons/*.png

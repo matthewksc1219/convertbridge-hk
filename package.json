@@ -1,0 +1,14 @@
+{
+  "name": "convertbridge-hk",
+  "version": "1.0.0",
+  "description": "萬轉通 ConvertBridge HK — 本機優先、免費開源冇廣告嘅檔案轉換 PWA",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node tests/pure.test.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

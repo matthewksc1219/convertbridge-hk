@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>萬轉通 ConvertBridge HK — 本機檔案轉換</title>
+<meta name="description" content="免費、冇廣告、開源嘅本機檔案轉換工具：PDF、Office、圖片、表格、影音、字幕、壓縮、OCR，檔案唔上傳。">
+<meta name="theme-color" content="#b96a00">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="40" height="40">
+    <div>
+      <div class="brand-name"><span data-i18n="appName">萬轉通</span> <span class="brand-sub" data-i18n="appSub">ConvertBridge HK</span></div>
+      <div class="brand-tag" data-i18n="tagline">檔案拖入嚟，本機即轉，唔上傳。</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="badge" data-i18n="privacyBadge">本機處理 · 免登入 · 冇廣告</span>
+    <label class="sr-only" for="langSelect" data-i18n="language">語言</label>
+    <select id="langSelect" data-i18n-aria="language" aria-label="語言">
+      <option value="zh-Hant">繁體</option>
+      <option value="zh-Hans">简体</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+</header>
+
+<div id="updateBar" class="update-bar" hidden>
+  <span data-i18n="updateAvailable">有新版本可用</span>
+  <button id="updateNowBtn" class="btn btn-small btn-primary" data-i18n="updateNow">立即更新</button>
+  <button id="updateLaterBtn" class="btn btn-small" data-i18n="updateLater">稍後</button>
+</div>
+
+<main id="main">
+  <!-- 轉換 -->
+  <section id="view-convert" class="view" data-i18n-aria="tabConvert" aria-label="轉換">
+    <ol class="steps" aria-hidden="true">
+      <li data-i18n="step1">1 揀檔案</li>
+      <li data-i18n="step2">2 揀轉法</li>
+      <li data-i18n="step3">3 開始轉換</li>
+    </ol>
+
+    <div id="dropzone" class="dropzone" aria-describedby="dropSub">
+      <div class="drop-icon" aria-hidden="true">⇄</div>
+      <div class="drop-title" data-i18n="dropTitle">將檔案拖到呢度</div>
+      <div class="drop-sub" id="dropSub" data-i18n="dropSub">或者撳掣揀檔案（可多選、可拖資料夾）</div>
+      <div class="drop-btns">
+        <button id="pickFilesBtn" class="btn btn-primary btn-big" data-i18n="pickFiles">揀檔案</button>
+        <button id="pickFolderBtn" class="btn btn-big" data-i18n="pickFolder">揀資料夾</button>
+      </div>
+      <input type="file" id="fileInput" multiple hidden>
+      <input type="file" id="folderInput" webkitdirectory hidden>
+    </div>
+
+    <div id="filePanel" class="panel" hidden>
+      <div class="panel-head">
+        <h2 data-i18n="selectedFiles">已揀檔案</h2>
+        <button id="clearFilesBtn" class="btn btn-small" data-i18n="clearAll">全部清除</button>
+      </div>
+      <ul id="fileList" class="file-list"></ul>
+      <div id="tablePreviewWrap" hidden>
+        <h3 data-i18n="tablePreview">表格預覽（首 20 行）</h3>
+        <div class="table-scroll"><table id="tablePreview"></table></div>
+      </div>
+    </div>
+
+    <div id="toolPanel" class="panel" hidden>
+      <h2 data-i18n="recommend">推薦轉法</h2>
+      <div id="recommendTools" class="tool-grid"></div>
+      <details id="allToolsDetails">
+        <summary data-i18n="allToolsFor">適用工具</summary>
+        <div id="allTools" class="tool-grid"></div>
+      </details>
+      <div id="optionsPanel" class="options" hidden></div>
+      <button id="startBtn" class="btn btn-primary btn-huge" data-i18n="startConvert">開始轉換</button>
+      <p class="hint" data-i18n="checkOutput">轉完請打開檢查內容同版面，先好交出去。</p>
+    </div>
+
+    <div class="panel">
+      <h2 data-i18n="recipes">常用配方</h2>
+      <div class="recipe-row" id="recipeRow"></div>
+    </div>
+  </section>
+
+  <!-- 工具 -->
+  <section id="view-tools" class="view" hidden data-i18n-aria="tabTools" aria-label="工具">
+    <label class="sr-only" for="toolSearch" data-i18n="searchTools">搜尋工具</label>
+    <input id="toolSearch" type="search" class="search" data-i18n-placeholder="searchTools" placeholder="搜尋工具">
+    <div id="toolCatalog"></div>
+  </section>
+
+  <!-- 佇列 -->
+  <section id="view-queue" class="view" hidden data-i18n-aria="tabQueue" aria-label="佇列">
+    <div class="panel-head">
+      <h2 data-i18n="tabQueue">佇列</h2>
+      <button id="downloadAllBtn" class="btn btn-primary" data-i18n="downloadZip" hidden>全部打包 ZIP 下載</button>
+    </div>
+    <p id="queueEmpty" class="hint" data-i18n="queueEmpty">佇列係空嘅。</p>
+    <p class="hint" data-i18n="pauseNote"></p>
+    <div id="queueLive" class="sr-only" role="status" aria-live="polite"></div>
+    <ul id="jobList" class="job-list"></ul>
+  </section>
+
+  <!-- 設定 -->
+  <section id="view-settings" class="view" hidden data-i18n-aria="tabSettings" aria-label="設定">
+    <h2 data-i18n="settings">設定</h2>
+    <div class="panel settings-grid">
+      <label><span data-i18n="mode">模式</span>
+        <select id="modeSelect">
+          <option value="general" data-i18n="modeGeneral">一般模式（大字大掣）</option>
+          <option value="advanced" data-i18n="modeAdvanced">進階模式（專業參數）</option>
+        </select>
+      </label>
+      <label><span data-i18n="fontSize">字體大小</span>
+        <select id="fontSelect">
+          <option value="std" data-i18n="fontStd">標準</option>
+          <option value="large" data-i18n="fontLarge">大</option>
+          <option value="xl" data-i18n="fontXL">特大</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="contrastToggle"> <span data-i18n="highContrast">高對比</span></label>
+      <label class="check"><input type="checkbox" id="motionToggle"> <span data-i18n="reduceMotion">減少動畫</span></label>
+      <button id="readAloudBtn" class="btn" data-i18n="readAloud">朗讀呢頁重點</button>
+    </div>
+    <div class="panel">
+      <h3 data-i18n="installApp">加到主畫面</h3>
+      <p class="hint" data-i18n="installHint"></p>
+      <button id="installBtn" class="btn" hidden data-i18n="installApp">加到主畫面</button>
+    </div>
+    <div class="panel">
+      <h3 data-i18n="aiTitle">AI 助手（可選）</h3>
+      <p class="hint" data-i18n="aiDesc"></p>
+      <div id="aiSlots"></div>
+      <h4 data-i18n="aiUseTitle">用 AI 整理／翻譯文字</h4>
+      <div class="ai-use">
+        <label><span data-i18n="aiSlot">用邊個設定</span>
+          <select id="aiUseSlot"></select></label>
+        <label><span data-i18n="aiAction">做啲乜</span>
+          <select id="aiUseAction">
+            <option value="organize" data-i18n="aiOrganize"></option>
+            <option value="translate-en" data-i18n="aiTranslate"></option>
+            <option value="translate-hant" data-i18n="aiTranslateHant"></option>
+          </select></label>
+        <label class="ai-input-label"><span data-i18n="aiInput">貼上文字</span>
+          <textarea id="aiUseInput" rows="6"></textarea></label>
+        <div class="row-btns">
+          <button id="aiUseRunBtn" class="btn btn-primary" data-i18n="aiRun">送出俾 AI</button>
+          <button id="aiUseCopyBtn" class="btn" data-i18n="aiCopy" hidden>複製結果</button>
+          <span id="aiUseStatus" class="hint" role="status"></span>
+        </div>
+        <label class="ai-input-label" id="aiUseResultWrap" hidden><span data-i18n="aiResult">AI 結果</span>
+          <textarea id="aiUseResult" rows="8" readonly></textarea></label>
+      </div>
+      <div class="row-btns">
+        <button id="exportSettingsBtn" class="btn" data-i18n="exportSettings">匯出設定（唔含 Key）</button>
+        <label class="btn file-btn"><span data-i18n="importSettings">匯入設定</span>
+          <input type="file" id="importSettingsInput" accept=".json" hidden>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 說明 -->
+  <section id="view-help" class="view" hidden data-i18n-aria="tabHelp" aria-label="說明">
+    <h2 data-i18n="helpTitle">說明同界線</h2>
+    <div class="panel" id="helpBody"></div>
+    <div class="panel">
+      <h3 data-i18n="termsTitle">使用條件、能力界線同免責條款</h3>
+      <div id="termsBody" class="terms"></div>
+    </div>
+    <p class="hint" id="aboutLine"></p>
+  </section>
+</main>
+
+<nav class="tabbar" data-i18n-aria="appName" aria-label="萬轉通">
+  <button data-view="convert" class="tab active"><span aria-hidden="true">⇄</span><span data-i18n="tabConvert">轉換</span></button>
+  <button data-view="tools" class="tab"><span aria-hidden="true">🧰</span><span data-i18n="tabTools">工具</span></button>
+  <button data-view="queue" class="tab"><span aria-hidden="true">📋</span><span data-i18n="tabQueue">佇列</span><span id="queueBadge" class="queue-badge" hidden></span></button>
+  <button data-view="settings" class="tab"><span aria-hidden="true">⚙️</span><span data-i18n="tabSettings">設定</span></button>
+  <button data-view="help" class="tab"><span aria-hidden="true">？</span><span data-i18n="tabHelp">說明</span></button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="pure.js"></script>
+<script src="i18n.js"></script>
+<script src="converters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
