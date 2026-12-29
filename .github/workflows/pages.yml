@@ -1,0 +1,59 @@
+name: Deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 生成 PNG 圖示（從 icon.svg 設計重繪）
+        run: |
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import math, os
+          os.makedirs('icons', exist_ok=True)
+          def icon(size, path):
+              S = size * 4
+              img = Image.new('RGB', (S, S), (242, 140, 19))
+              d = ImageDraw.Draw(img, 'RGBA')
+              for y in range(S):
+                  t = y / S
+                  d.line([(0, y), (S, y)], fill=(int(255-61*t), int(179-85*t), int(71*(1-t))))
+              cx, cy = S/2, S*0.30
+              d.ellipse([cx-S*0.13, cy-S*0.13, cx+S*0.13, cy+S*0.13], fill=(255,243,214,240))
+              pts = [(S*0.10+S*0.80*i/100, S*0.70-math.sin(i/100*math.pi)*S*0.16) for i in range(101)]
+              d.line(pts, fill=(255,247,232), width=int(S*0.055))
+              for fx in (0.25, 0.5, 0.75):
+                  x = S*fx; y = S*0.70-math.sin((fx-0.10)/0.80*math.pi)*S*0.16
+                  d.line([(x, y), (x, S*0.78)], fill=(255,247,232), width=int(S*0.032))
+              w = int(S*0.055)
+              d.line([(S*0.30,S*0.40),(S*0.63,S*0.40)], fill='white', width=w)
+              d.line([(S*0.56,S*0.33),(S*0.65,S*0.40),(S*0.56,S*0.47)], fill='white', width=w, joint='curve')
+              d.line([(S*0.70,S*0.53),(S*0.37,S*0.53)], fill='white', width=w)
+              d.line([(S*0.44,S*0.46),(S*0.35,S*0.53),(S*0.44,S*0.60)], fill='white', width=w, joint='curve')
+              img.resize((size, size), Image.LANCZOS).save(path)
+          for s in (64, 180, 192, 512):
+              icon(s, f'icons/icon-{s}.png')
+          icon(512, 'icons/icon-maskable-512.png')
+          print('icons generated')
+          PY
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
