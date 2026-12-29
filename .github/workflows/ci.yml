@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 純函式單元測試
+        run: node tests/pure.test.mjs
+      - name: JS 語法檢查
+        run: |
+          node --check pure.js
+          node --check i18n.js
+          node --check converters.js
+          node --check app.js
+          node --check sw.js
+      - name: 私隱密鑰掃描
+        run: |
+          if grep -RInE "(api[_-]?key|secret|password)\s*[:=]\s*['\"][A-Za-z0-9_\-]{16,}" \
+            --include='*.js' --include='*.html' --include='*.md' . \
+            --exclude-dir=vendor --exclude-dir=node_modules; then
+            echo "疑似密鑰，請檢查"; exit 1
+          fi
+          echo "掃描乾淨"
